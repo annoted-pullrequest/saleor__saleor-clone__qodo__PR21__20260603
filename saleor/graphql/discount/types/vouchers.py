@@ -12,7 +12,12 @@ from ...core.context import (
     ChannelQsContext,
     get_database_connection_name,
 )
-from ...core.descriptions import ADDED_IN_318, DEPRECATED_IN_3X_INPUT, PREVIEW_FEATURE
+from ...core.descriptions import (
+    ADDED_IN_318,
+    ADDED_IN_322,
+    DEPRECATED_IN_3X_INPUT,
+    PREVIEW_FEATURE,
+)
 from ...core.doc_category import DOC_CATEGORY_DISCOUNTS
 from ...core.fields import ConnectionField, PermissionsField
 from ...core.scalars import DateTime
@@ -34,6 +39,48 @@ from ..dataloaders import (
     VoucherChannelListingsByVoucherIdLoader,
 )
 from ..enums import DiscountValueTypeEnum, VoucherTypeEnum
+
+
+class VoucherUsageSummary(types.BaseObjectType):
+    total_count = graphene.Int(
+        required=True,
+        description="Total number of vouchers included in the summary." + ADDED_IN_322,
+    )
+    active_count = graphene.Int(
+        required=True,
+        description="Number of currently active vouchers." + ADDED_IN_322,
+    )
+    expired_count = graphene.Int(
+        required=True,
+        description="Number of expired vouchers." + ADDED_IN_322,
+    )
+    single_use_count = graphene.Int(
+        required=True,
+        description="Number of vouchers configured as single use." + ADDED_IN_322,
+    )
+    limited_count = graphene.Int(
+        required=True,
+        description="Number of vouchers with a usage limit." + ADDED_IN_322,
+    )
+    code_count = graphene.Int(
+        required=True,
+        description="Number of voucher codes included in the summary." + ADDED_IN_322,
+    )
+    used_count = graphene.Int(
+        required=True,
+        description="Total voucher code usage count." + ADDED_IN_322,
+    )
+    remaining_uses = graphene.Int(
+        required=True,
+        description="Remaining voucher uses based on configured limits."
+        + ADDED_IN_322,
+    )
+    channel_slug = graphene.String(
+        description="Channel slug used to scope the summary." + ADDED_IN_322
+    )
+
+    class Meta:
+        doc_category = DOC_CATEGORY_DISCOUNTS
 
 
 class VoucherChannelListing(ModelObjectType[models.VoucherChannelListing]):

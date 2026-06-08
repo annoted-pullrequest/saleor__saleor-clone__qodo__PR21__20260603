@@ -1,4 +1,5 @@
-from django.db.models import Exists, OuterRef, QuerySet
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet, Sum
+from django.utils import timezone
 
 from ...channel.models import Channel
 from ...discount import models
@@ -7,7 +8,11 @@ from ..core.context import (
     ChannelQsContext,
     get_database_connection_name,
 )
-from .filters import filter_sale_search, filter_voucher_search
+from .filters import (
+    filter_sale_search,
+    filter_voucher_search,
+    filter_voucher_usage_summary,
+)
 
 
 def resolve_voucher(info, id, channel):
@@ -29,6 +34,43 @@ def resolve_vouchers(info, channel_slug, **kwargs) -> ChannelQsContext:
         qs = filter_voucher_search(qs, None, query)
 
     return ChannelQsContext(qs=qs, channel_slug=channel_slug)
+
+
+def resolve_voucher_usage_summary(info, channel_slug=None, filter=None):
+    connection_name = get_database_connection_name(info.context)
+    qs = models.Voucher.objects.using(connection_name).all()
+
+    if channel_slug:
+        qs = qs.filter(channel_listings__channel__slug=channel_slug)
+
+    qs = filter_voucher_usage_summary(qs, filter)
+    now = timezone.now()
+    totals = qs.aggregate(
+        total_count=Count("id"),
+        active_count=Count(
+            "id",
+            filter=Q(start_date__lte=now)
+            & (Q(end_date__isnull=True) | Q(end_date__gte=now)),
+        ),
+        expired_count=Count("id", filter=Q(end_date__lte=now)),
+        single_use_count=Count("id", filter=Q(single_use=True)),
+        limited_count=Count("id", filter=Q(usage_limit__isnull=False)),
+        code_count=Count("codes"),
+        used_count=Sum("codes__used"),
+        remaining_uses=Sum("usage_limit") - Sum("codes__used"),
+    )
+
+    return {
+        "total_count": totals["total_count"] or 0,
+        "active_count": totals["active_count"] or 0,
+        "expired_count": totals["expired_count"] or 0,
+        "single_use_count": totals["single_use_count"] or 0,
+        "limited_count": totals["limited_count"] or 0,
+        "code_count": totals["code_count"] or 0,
+        "used_count": totals["used_count"] or 0,
+        "remaining_uses": totals["remaining_uses"] or 0,
+        "channel_slug": channel_slug,
+    }
 
 
 def resolve_sale(info, id, channel):

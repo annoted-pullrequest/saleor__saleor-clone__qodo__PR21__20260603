@@ -1,6 +1,7 @@
 import decimal
 
 import django_filters
+import graphene
 from django.db.models import Exists, OuterRef, Q, Sum
 from django.utils import timezone
 
@@ -12,6 +13,7 @@ from ...discount.models import (
     VoucherCode,
     VoucherQueryset,
 )
+from ..core.descriptions import ADDED_IN_322
 from ..core.doc_category import DOC_CATEGORY_DISCOUNTS
 from ..core.filters import (
     BooleanWhereFilter,
@@ -146,6 +148,35 @@ class VoucherFilter(MetadataFilterBase):
     class Meta:
         model = Voucher
         fields = ["status", "times_used", "discount_type", "started", "search"]
+
+
+class VoucherUsageSummaryFilterInput(BaseInputObjectType):
+    search = graphene.String(
+        description="Search vouchers by name or code." + ADDED_IN_322
+    )
+    started = graphene.Argument(
+        DateTimeRangeInput,
+        description="Filter vouchers by start date." + ADDED_IN_322,
+    )
+    include_inactive_codes = graphene.Boolean(
+        description="Include inactive voucher codes in code totals." + ADDED_IN_322
+    )
+
+    class Meta:
+        doc_category = DOC_CATEGORY_DISCOUNTS
+
+
+def filter_voucher_usage_summary(qs, filter_data):
+    if not filter_data:
+        return qs
+
+    if search := filter_data.get("search"):
+        qs = qs.filter(Q(name__icontains=search) | Q(codes__code__icontains=search))
+
+    if started := filter_data.get("started"):
+        qs = filter_range_field(qs, "start_date", started)
+
+    return qs
 
 
 class SaleFilter(MetadataFilterBase):

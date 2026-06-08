@@ -1218,6 +1218,29 @@ type Query {
   ): VoucherCountableConnection @doc(category: "Discounts")
 
   """
+  Summary of voucher usage and availability.
+  
+  Added in Saleor 3.22.
+  
+  Requires one of the following permissions: MANAGE_DISCOUNTS.
+  """
+  voucherUsageSummary(
+    """
+    Filtering options for voucher usage summary.
+    
+    Added in Saleor 3.22.
+    """
+    filter: VoucherUsageSummaryFilterInput
+
+    """
+    Slug of a channel for which the summary should be returned.
+    
+    Added in Saleor 3.22.
+    """
+    channel: String
+  ): VoucherUsageSummary! @doc(category: "Discounts")
+
+  """
   Look up a promotion by ID.
   
   Requires one of the following permissions: MANAGE_DISCOUNTS.
@@ -16418,6 +16441,94 @@ input VoucherFilterInput @doc(category: "Discounts") {
   search: String
   metadata: [MetadataFilter!]
   ids: [ID!]
+}
+
+type VoucherUsageSummary @doc(category: "Discounts") {
+  """
+  Total number of vouchers included in the summary.
+  
+  Added in Saleor 3.22.
+  """
+  totalCount: Int!
+
+  """
+  Number of currently active vouchers.
+  
+  Added in Saleor 3.22.
+  """
+  activeCount: Int!
+
+  """
+  Number of expired vouchers.
+  
+  Added in Saleor 3.22.
+  """
+  expiredCount: Int!
+
+  """
+  Number of vouchers configured as single use.
+  
+  Added in Saleor 3.22.
+  """
+  singleUseCount: Int!
+
+  """
+  Number of vouchers with a usage limit.
+  
+  Added in Saleor 3.22.
+  """
+  limitedCount: Int!
+
+  """
+  Number of voucher codes included in the summary.
+  
+  Added in Saleor 3.22.
+  """
+  codeCount: Int!
+
+  """
+  Total voucher code usage count.
+  
+  Added in Saleor 3.22.
+  """
+  usedCount: Int!
+
+  """
+  Remaining voucher uses based on configured limits.
+  
+  Added in Saleor 3.22.
+  """
+  remainingUses: Int!
+
+  """
+  Channel slug used to scope the summary.
+  
+  Added in Saleor 3.22.
+  """
+  channelSlug: String
+}
+
+input VoucherUsageSummaryFilterInput @doc(category: "Discounts") {
+  """
+  Search vouchers by name or code.
+  
+  Added in Saleor 3.22.
+  """
+  search: String
+
+  """
+  Filter vouchers by start date.
+  
+  Added in Saleor 3.22.
+  """
+  started: DateTimeRangeInput
+
+  """
+  Include inactive voucher codes in code totals.
+  
+  Added in Saleor 3.22.
+  """
+  includeInactiveCodes: Boolean
 }
 
 enum VoucherDiscountType @doc(category: "Discounts") {

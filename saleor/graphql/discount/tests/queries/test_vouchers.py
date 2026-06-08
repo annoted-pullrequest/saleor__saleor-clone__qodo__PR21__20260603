@@ -1,5 +1,6 @@
 from unittest.mock import ANY
 
+from .....discount.models import VoucherCode
 from ....tests.utils import get_graphql_content
 
 VOUCHERS_QUERY = """
@@ -36,6 +37,25 @@ VOUCHERS_QUERY = """
                     }
                 }
             }
+        }
+    }
+"""
+
+VOUCHER_USAGE_SUMMARY_QUERY = """
+    query VoucherUsageSummary(
+        $channel: String
+        $filter: VoucherUsageSummaryFilterInput
+    ) {
+        voucherUsageSummary(channel: $channel, filter: $filter) {
+            totalCount
+            activeCount
+            expiredCount
+            singleUseCount
+            limitedCount
+            codeCount
+            usedCount
+            remainingUses
+            channelSlug
         }
     }
 """
@@ -205,3 +225,115 @@ def test_vouchers_query(
     )
     content = get_graphql_content(response)
     assert len(content["data"]["vouchers"]["edges"]) == 2
+
+
+def test_voucher_usage_summary_by_staff(
+    staff_api_client,
+    voucher_multiple_use,
+    voucher_percentage,
+    permission_manage_discounts,
+    channel_USD,
+):
+    # given
+    query = VOUCHER_USAGE_SUMMARY_QUERY
+    variables = {"channel": channel_USD.slug}
+    voucher_percentage.usage_limit = 10
+    voucher_percentage.save(update_fields=["usage_limit"])
+    percentage_code = voucher_percentage.codes.first()
+    percentage_code.used = 2
+    percentage_code.save(update_fields=["used"])
+
+    # when
+    response = staff_api_client.post_graphql(
+        query, variables, permissions=[permission_manage_discounts]
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["voucherUsageSummary"]
+    assert data["totalCount"] == 2
+    assert data["activeCount"] == 2
+    assert data["expiredCount"] == 0
+    assert data["singleUseCount"] == 0
+    assert data["limitedCount"] == 2
+    assert data["codeCount"] == 6
+    assert data["usedCount"] == 7
+    assert data["remainingUses"] == 18
+    assert data["channelSlug"] == channel_USD.slug
+
+
+def test_voucher_usage_summary_filters_by_search(
+    staff_api_client,
+    voucher,
+    voucher_percentage,
+    permission_manage_discounts,
+):
+    # given
+    query = VOUCHER_USAGE_SUMMARY_QUERY
+    voucher.name = "Holiday"
+    voucher.usage_limit = 20
+    voucher.save(update_fields=["name", "usage_limit"])
+    code = voucher.codes.first()
+    code.used = 4
+    code.save(update_fields=["used"])
+    variables = {"filter": {"search": "hol"}}
+
+    # when
+    response = staff_api_client.post_graphql(
+        query, variables, permissions=[permission_manage_discounts]
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["voucherUsageSummary"]
+    assert data["totalCount"] == 1
+    assert data["activeCount"] == 1
+    assert data["limitedCount"] == 1
+    assert data["codeCount"] == 1
+    assert data["usedCount"] == 4
+    assert data["remainingUses"] == 16
+    assert data["channelSlug"] is None
+
+
+def test_voucher_usage_summary_includes_inactive_codes(
+    staff_api_client,
+    voucher,
+    permission_manage_discounts,
+):
+    # given
+    query = VOUCHER_USAGE_SUMMARY_QUERY
+    inactive_code = VoucherCode.objects.create(
+        voucher=voucher, code="inactive-summary", used=3, is_active=False
+    )
+    voucher.usage_limit = 10
+    voucher.save(update_fields=["usage_limit"])
+    active_code = voucher.codes.exclude(pk=inactive_code.pk).first()
+    active_code.used = 1
+    active_code.save(update_fields=["used"])
+    variables = {"filter": {"includeInactiveCodes": True}}
+
+    # when
+    response = staff_api_client.post_graphql(
+        query, variables, permissions=[permission_manage_discounts]
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["voucherUsageSummary"]
+    assert data["totalCount"] == 1
+    assert data["codeCount"] == 2
+    assert data["usedCount"] == 4
+    assert data["remainingUses"] == 16
+
+
+def test_voucher_usage_summary_requires_permission(staff_api_client, voucher):
+    # given
+    query = VOUCHER_USAGE_SUMMARY_QUERY
+
+    # when
+    response = staff_api_client.post_graphql(query)
+
+    # then
+    content = get_graphql_content(response, ignore_errors=True)
+    assert len(content["errors"]) == 1
+    assert content["data"]["voucherUsageSummary"] is None

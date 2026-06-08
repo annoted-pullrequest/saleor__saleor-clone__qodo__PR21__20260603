@@ -6,6 +6,7 @@ from .vouchers import (
     VoucherChannelListing,
     VoucherCode,
     VoucherCountableConnection,
+    VoucherUsageSummary,
 )
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     "VoucherCode",
     "VoucherChannelListing",
     "VoucherCountableConnection",
+    "VoucherUsageSummary",
     "Promotion",
     "PromotionRule",
 ]

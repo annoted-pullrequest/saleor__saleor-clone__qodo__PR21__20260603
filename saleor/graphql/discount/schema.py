@@ -4,6 +4,7 @@ from ...permission.enums import DiscountPermissions
 from ..core import ResolveInfo
 from ..core.connection import create_connection_slice, filter_connection_queryset
 from ..core.descriptions import (
+    ADDED_IN_322,
     DEPRECATED_IN_3X_INPUT,
 )
 from ..core.doc_category import DOC_CATEGORY_DISCOUNTS
@@ -16,7 +17,12 @@ from ..translations.mutations import (
     SaleTranslate,
     VoucherTranslate,
 )
-from .filters import PromotionWhereInput, SaleFilter, VoucherFilter
+from .filters import (
+    PromotionWhereInput,
+    SaleFilter,
+    VoucherFilter,
+    VoucherUsageSummaryFilterInput,
+)
 from .mutations import (
     PromotionBulkDelete,
     PromotionCreate,
@@ -46,6 +52,7 @@ from .resolvers import (
     resolve_sale,
     resolve_sales,
     resolve_voucher,
+    resolve_voucher_usage_summary,
     resolve_vouchers,
 )
 from .sorters import PromotionSortingInput, SaleSortingInput, VoucherSortingInput
@@ -55,6 +62,7 @@ from .types import (
     SaleCountableConnection,
     Voucher,
     VoucherCountableConnection,
+    VoucherUsageSummary,
 )
 from .types.promotions import PromotionCountableConnection
 
@@ -138,6 +146,22 @@ class DiscountQueries(graphene.ObjectType):
         ],
         doc_category=DOC_CATEGORY_DISCOUNTS,
     )
+    voucher_usage_summary = PermissionsField(
+        VoucherUsageSummary,
+        filter=VoucherUsageSummaryFilterInput(
+            description="Filtering options for voucher usage summary." + ADDED_IN_322
+        ),
+        channel=graphene.String(
+            description="Slug of a channel for which the summary should be returned."
+            + ADDED_IN_322
+        ),
+        description="Summary of voucher usage and availability." + ADDED_IN_322,
+        required=True,
+        permissions=[
+            DiscountPermissions.MANAGE_DISCOUNTS,
+        ],
+        doc_category=DOC_CATEGORY_DISCOUNTS,
+    )
     promotion = PermissionsField(
         Promotion,
         id=graphene.Argument(
@@ -187,6 +211,12 @@ class DiscountQueries(graphene.ObjectType):
             qs, kwargs, allow_replica=info.context.allow_replica
         )
         return create_connection_slice(qs, info, kwargs, VoucherCountableConnection)
+
+    @staticmethod
+    def resolve_voucher_usage_summary(
+        _root, info: ResolveInfo, *, channel=None, **data
+    ):
+        return resolve_voucher_usage_summary(info, channel, data.get("filter"))
 
     @staticmethod
     def resolve_promotion(_root, info, *, id, channel=None):
